@@ -202,6 +202,7 @@
         <label><span id="firstLabel">First payment</span><input type="date" name="first_date" required></label>
         <label>Ends (optional)<input type="date" name="end_date"></label>
         <label>Paid from<select name="paid_via" class="field"><option value="other">Another account</option><option value="revolut">Revolut</option></select></label>
+        <label style="grid-column:span 2">Note (optional)<input type="text" name="note" maxlength="500" placeholder="e.g. split with flatmate"></label>
         <label id="matchWrap" hidden>Text on the Revolut statement<input type="text" name="match_text" maxlength="60" placeholder="e.g. Proximus"></label>
         <div class="row"><button class="btn primary" type="submit" id="recSubmit">Add</button><button class="btn" type="button" id="recCancel" hidden>Cancel</button></div>
       </form>
@@ -506,7 +507,7 @@
     e.preventDefault();
     const f = recForm;
     const body = { name: f.name.value, amount: f.amount.value, direction: f.direction.value, category_id: f.category_id.value || null, frequency: f.frequency.value,
-      first_date: f.first_date.value, end_date: f.end_date.value || null, paid_via: f.paid_via.value, match_text: f.match_text.value };
+      first_date: f.first_date.value, end_date: f.end_date.value || null, paid_via: f.paid_via.value, match_text: f.match_text.value, note: f.note.value };
     try {
       const r = await api('recurring', { method: 'POST', body });
       toast('Added' + (r.added ? ` · ${r.added} payment${r.added === 1 ? '' : 's'} logged` : ''));
@@ -526,7 +527,7 @@
       <div class="tx" data-id="${r.id}" style="${r.active ? '' : 'opacity:.55'}">
         <div class="date">${r.active ? dayName(r.next_date) : 'Paused'}</div>
         <div style="min-width:0"><div class="who">${esc(r.category_emoji || '')} ${esc(r.name)}</div>
-          <div class="meta">${FREQ[r.frequency]} · ${r.active ? 'next ' + dayName(r.next_date) : 'paused'}${r.end_date ? ' · until ' + dayName(r.end_date) : ''} · <span class="pill">${r.paid_via === 'revolut' ? 'Revolut' + (r.match_text ? ' · “' + esc(r.match_text) + '”' : '') : 'Other account'}</span></div></div>
+          <div class="meta">${FREQ[r.frequency]} · ${r.active ? 'next ' + dayName(r.next_date) : 'paused'}${r.end_date ? ' · until ' + dayName(r.end_date) : ''} · <span class="pill">${r.paid_via === 'revolut' ? 'Revolut' + (r.match_text ? ' · “' + esc(r.match_text) + '”' : '') : 'Other account'}</span></div>${r.note ? `<div class="meta" style="font-style:italic">📝 ${esc(r.note)}</div>` : ''}</div>
         <div class="meta">${esc(r.category_name || 'No category')}</div>
         <div class="amount ${r.direction === 'in' ? 'in' : ''}">${r.direction === 'in' ? '+' : '−'}${fmt(r.amount)}</div>
         <div class="row" style="justify-content:flex-end;gap:4px">
@@ -540,7 +541,7 @@
     e.preventDefault();
     const f = e.target.elements; const id = e.target.closest('.tx').dataset.id;
     const body = { name: f.name.value, amount: f.amount.value, category_id: f.category_id.value || null, frequency: f.frequency.value,
-      first_date: f.first_date.value, end_date: f.end_date.value || null, paid_via: f.paid_via.value, match_text: f.match_text.value };
+      first_date: f.first_date.value, end_date: f.end_date.value || null, paid_via: f.paid_via.value, match_text: f.match_text.value, note: f.note.value };
     try {
       const r = await api('recurring/' + id, { method: 'PATCH', body });
       toast('Saved' + (r.added ? ` · ${r.added} payment${r.added === 1 ? '' : 's'} logged` : ''));
@@ -572,6 +573,7 @@
           <label>Next payment<input type="date" name="first_date" required value="${r.next_date}"></label>
           <label>Ends (optional)<input type="date" name="end_date" value="${r.end_date || ''}"></label>
           <label>Paid from<select name="paid_via" class="field">${opt('other', 'Another account', r.paid_via)}${opt('revolut', 'Revolut', r.paid_via)}</select></label>
+          <label style="grid-column:span 2">Note<input type="text" name="note" maxlength="500" value="${esc(r.note || '')}" placeholder="e.g. split with flatmate"></label>
           <label class="match" ${r.paid_via === 'revolut' ? '' : 'hidden'}>Text on the Revolut statement<input type="text" name="match_text" maxlength="60" value="${esc(r.match_text || '')}" placeholder="e.g. Proximus"></label>
           <div class="row"><button class="btn primary small" type="submit">Save</button><button class="btn small" type="button" data-cancel>Cancel</button></div>
         </form>`);

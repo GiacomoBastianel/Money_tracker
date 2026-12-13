@@ -61,6 +61,7 @@ export function clean(body, { partial = false } = {}) {
     out.frequency = FREQUENCIES.includes(body.frequency) ? body.frequency : 'monthly';
   }
   if (!partial || 'paid_via' in body) out.paid_via = body.paid_via === 'revolut' ? 'revolut' : 'other';
+  if (!partial || 'note' in body) out.note = String(body.note || '').trim().slice(0, 500) || null;
   if (!partial || 'match_text' in body) out.match_text = String(body.match_text || '').trim().slice(0, 60) || null;
   if (!partial || 'end_date' in body) {
     if (body.end_date && !isDate(body.end_date)) return { error: 'The end date is not a date' };
@@ -114,6 +115,7 @@ async function addInstance(env, r, date) {
       amount: r.amount,
       direction: r.direction,
       merchant: r.name,
+      note: r.note || null,
       category_id: r.category_id,
       source: 'recurring',
       recurring_id: r.id,
@@ -181,6 +183,7 @@ export async function matchBankLine(env, t) {
       direction: t.direction,
       currency: t.currency,
       merchant: r.name,
+      note: r.note || null,
       category_id: r.category_id,
       source: 'bank',
       bank_ref: t.ref,
