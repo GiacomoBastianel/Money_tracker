@@ -1,0 +1,25 @@
+name = "money-tracker"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+# The GitHub workflow fills this in from the D1_DATABASE_ID secret.
+[[d1_databases]]
+binding = "DB"
+database_name = "money-tracker"
+database_id = "__D1_DATABASE_ID__"
+migrations_dir = "migrations"
+
+[triggers]
+# every 30 min: reminders / evening nudge · every 6 hours: Revolut check
+crons = ["*/30 * * * *", "7 */6 * * *"]
+
+[vars]
+TIMEZONE = "Europe/Brussels"
+CURRENCY = "EUR"
+REMIND_HOUR = "19"     # "Remind me tomorrow" asks again at this hour
+BANK_COUNTRY = "BE"    # country of your Revolut account in Enable Banking
+BANK_NAME = "Revolut"
+
+[observability]
+enabled = true

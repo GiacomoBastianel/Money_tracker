@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Money">
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<title>Money</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --page:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink2:#666666; --grid:#e7e7e7; --axis:#c2c2c2;
+    --line:rgba(11,11,11,.10); --hover:rgba(11,11,11,.04);
+    --income:#257de0; --spent:#f47230; --saved:#00b894;
+    --accent:#257de0; --good:#006c10; --good-fill:#0aac23; --warn:#fbb315; --bad:#dc3c3d;
+    --track:#efefef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --grid:#303030; --axis:#474747;
+      --line:rgba(255,255,255,.10); --hover:rgba(255,255,255,.05);
+      --income:#338ced; --spent:#e76624; --saved:#00a888;
+      --accent:#338ced; --good:#53c556; --good-fill:#0aac23; --track:#2a2a2a;
+    }
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--page); color:var(--ink); font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; -webkit-text-size-adjust:100%; }
+  button, input, select { font:inherit; color:inherit; }
+  a { color:var(--accent); }
+  .wrap { max-width:1080px; margin:0 auto; padding:16px 16px calc(88px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:8px 0 16px; }
+  header h1 { font-size:20px; margin:0; letter-spacing:-.01em; }
+  .month { display:flex; align-items:center; gap:4px; margin-left:auto; }
+  .month span { min-width:132px; text-align:center; font-weight:600; }
+  .icon-btn { border:1px solid var(--line); background:var(--surface); border-radius:10px; width:36px; height:36px; cursor:pointer; display:grid; place-items:center; }
+  .icon-btn:hover { background:var(--hover); }
+  nav.tabs { position:fixed; left:0; right:0; bottom:0; z-index:5; display:flex; justify-content:center; gap:4px; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:var(--surface); border-top:1px solid var(--line); }
+  nav.tabs button { flex:1; max-width:160px; border:0; background:none; padding:12px 2px; border-radius:10px; color:var(--ink2); cursor:pointer; font-size:13px; }
+  nav.tabs button[aria-selected="true"] { color:var(--ink); background:var(--hover); font-weight:600; }
+  @media (min-width: 760px) {
+    nav.tabs { position:static; border:0; background:none; justify-content:flex-start; padding:0 0 16px; }
+    nav.tabs button { flex:none; padding:8px 14px; }
+    .wrap { padding-bottom:32px; }
+  }
+  [hidden] { display:none !important; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0 0 2px; }
+  .card .sub { color:var(--ink2); font-size:13px; margin:0 0 14px; }
+  .tiles { display:grid; grid-template-columns:repeat(2, 1fr); gap:12px; margin-bottom:16px; }
+  @media (min-width: 760px) { .tiles { grid-template-columns:repeat(4, 1fr); } }
+  .tile { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px 16px; }
+  .tile .label { color:var(--ink2); font-size:13px; display:flex; align-items:center; gap:6px; }
+  .tile .label i { width:8px; height:8px; border-radius:2px; display:inline-block; }
+  .tile .value { font-size:24px; font-weight:650; letter-spacing:-.02em; margin-top:2px; }
+  .tile .note { color:var(--ink2); font-size:12px; }
+  .banner { display:flex; align-items:center; gap:12px; justify-content:space-between; flex-wrap:wrap; background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--warn); border-radius:12px; padding:12px 14px; margin-bottom:16px; }
+  .btn { border:1px solid var(--line); background:var(--surface); border-radius:10px; padding:8px 14px; cursor:pointer; font-weight:600; text-decoration:none; color:var(--ink); display:inline-flex; align-items:center; gap:6px; }
+  .btn:hover { background:var(--hover); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.small { padding:5px 10px; font-size:13px; font-weight:500; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .chart-box { position:relative; height:280px; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--ink2); margin:0 0 10px; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .legend i { width:10px; height:10px; border-radius:3px; display:inline-block; }
+  details.numbers { margin-top:12px; font-size:13px; }
+  details.numbers summary { cursor:pointer; color:var(--ink2); }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-size:12px; color:var(--ink2); font-weight:500; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .bars { display:flex; flex-direction:column; gap:10px; }
+  .bar-row { display:grid; grid-template-columns: minmax(100px, 170px) 1fr 104px; gap:10px; align-items:center; font-size:14px; }
+  .bar-row .name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar-track { height:10px; background:var(--track); border-radius:4px; position:relative; overflow:hidden; }
+  .bar-fill { position:absolute; inset:0 auto 0 0; background:var(--spent); border-radius:4px; }
+  .bar-row .amt { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .bar-row .amt small { color:var(--ink2); font-size:12px; display:block; }
+  .over, .bar-row .amt small.over { color:var(--bad); }
+  .empty { color:var(--ink2); padding:20px 0; text-align:center; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:12px; }
+  .seg button { border:0; background:var(--surface); padding:7px 12px; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--hover); font-weight:600; }
+  .tx { display:grid; grid-template-columns: 1fr auto; gap:4px 12px; padding:12px 2px; border-bottom:1px solid var(--line); align-items:center; }
+  .tx:last-child { border-bottom:0; }
+  .tx .who { font-weight:600; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tx .meta { color:var(--ink2); font-size:12px; }
+  .tx .amount { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap; }
+  .tx .amount.in { color:var(--good); }
+  .tx .controls { grid-column:1 / -1; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .tx select { flex:1; min-width:180px; max-width:320px; padding:7px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface); }
+  .tx select.needs { border-color:var(--warn); box-shadow:0 0 0 1px var(--warn); }
+  @media (min-width: 760px) {
+    .tx { grid-template-columns: 90px 1fr 260px 110px auto; }
+    .tx .controls { grid-column:auto; display:contents; }
+    .tx .date { color:var(--ink2); font-size:13px; }
+  }
+  @media (max-width: 759px) { .tx .date { display:none; } }
+  .pill { display:inline-block; font-size:11px; padding:1px 7px; border-radius:999px; background:var(--hover); color:var(--ink2); }
+  form.inline { display:grid; gap:10px; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); align-items:end; }
+  form.inline label { font-size:12px; color:var(--ink2); display:flex; flex-direction:column; gap:4px; }
+  input[type=text], input[type=number], input[type=date], input[type=password], select.field { width:100%; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface); }
+  input:focus, select:focus, button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .budget-input { width:110px !important; text-align:right; }
+  .code { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12.5px; background:var(--hover); border:1px solid var(--line); border-radius:8px; padding:8px 10px; word-break:break-all; display:block; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .status { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; }
+  .status::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--ink2); }
+  .status.ok::before { background:var(--good-fill); }
+  .status.warn::before { background:var(--warn); }
+  .status.bad::before { background:var(--bad); }
+  ol.steps { padding-left:20px; margin:8px 0; } ol.steps li { margin:4px 0; }
+  .muted { color:var(--ink2); font-size:13px; }
+  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(90px + env(safe-area-inset-bottom)); background:var(--ink); color:var(--surface); padding:10px 16px; border-radius:10px; font-size:14px; z-index:10; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .grid2 { display:grid; gap:16px; } @media (min-width: 900px) { .grid2 { grid-template-columns: 1fr 1fr; } .grid2 .card { margin-bottom:0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Money</h1>
+    <div class="month" aria-label="Month">
+      <button class="icon-btn" id="prev" aria-label="Previous month">‹</button>
+      <span id="monthLabel">…</span>
+      <button class="icon-btn" id="next" aria-label="Next month">›</button>
+    </div>
+    <a href="/logout" class="muted" style="text-decoration:none">Sign out</a>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="overview">Overview</button>
+    <button role="tab" data-tab="transactions">Payments</button>
+    <button role="tab" data-tab="recurring">Recurring</button>
+    <button role="tab" data-tab="budgets">Budgets</button>
+    <button role="tab" data-tab="settings">Settings</button>
+  </nav>
+
+  <!-- OVERVIEW -->
+  <section id="tab-overview">
+    <div id="uncBanner"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="grid2">
+      <div class="card">
+        <h2>Last 12 months</h2>
+        <p class="sub">Income, spending and saving per month</p>
+        <div class="legend"><span><i style="background:var(--income)"></i>Income</span><span><i style="background:var(--spent)"></i>Spent</span><span><i style="background:var(--saved)"></i>Saved</span></div>
+        <div class="chart-box"><canvas id="monthsChart" aria-label="Income, spending and saving for the last 12 months" role="img"></canvas></div>
+        <details class="numbers"><summary>Show the numbers</summary><div id="monthsTable"></div></details>
+      </div>
+      <div class="card">
+        <h2>Where it went</h2>
+        <p class="sub" id="whereSub">Spending by category this month</p>
+        <div class="bars" id="catBars"></div>
+      </div>
+    </div>
+    <div class="card" id="recCard" style="margin-top:16px"></div>
+  </section>
+
+  <!-- TRANSACTIONS -->
+  <section id="tab-transactions" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="seg" role="group" aria-label="Filter">
+          <button id="fMonth" aria-pressed="true">This month</button>
+          <button id="fNeeds" aria-pressed="false">Needs a category</button>
+        </div>
+        <button class="btn small" id="toggleAdd">＋ Add a payment</button>
+      </div>
+      <form class="inline" id="addForm" hidden style="margin:4px 0 16px">
+        <label>Date<input type="date" name="date" required></label>
+        <label>Description<input type="text" name="merchant" placeholder="e.g. Market" maxlength="120"></label>
+        <label>Amount<input type="text" name="amount" inputmode="decimal" placeholder="12.50" required></label>
+        <label>Money<select name="direction" class="field"><option value="out">Going out</option><option value="in">Coming in</option></select></label>
+        <label>Category<select name="category_id" class="field" id="addCat"></select></label>
+        <button class="btn primary" type="submit">Add</button>
+      </form>
+      <div id="txList"></div>
+    </div>
+  </section>
+
+  <!-- RECURRING -->
+  <section id="tab-recurring" hidden>
+    <div class="card">
+      <h2 id="recFormTitle">Add a recurring payment</h2>
+      <p class="sub">Rent, subscriptions, insurance, salary… I add them on their date automatically, so you’re never asked about them.</p>
+      <form class="inline" id="recForm">
+        <label>Name<input type="text" name="name" maxlength="80" required placeholder="Rent"></label>
+        <label>Amount<input type="text" name="amount" inputmode="decimal" required placeholder="950"></label>
+        <label>Money<select name="direction" class="field"><option value="out">Going out</option><option value="in">Coming in</option></select></label>
+        <label>Category<select name="category_id" class="field" id="recCat"></select></label>
+        <label>How often<select name="frequency" class="field"><option value="monthly">Every month</option><option value="weekly">Every week</option><option value="quarterly">Every 3 months</option><option value="yearly">Every year</option></select></label>
+        <label><span id="firstLabel">First payment</span><input type="date" name="first_date" required></label>
+        <label>Ends (optional)<input type="date" name="end_date"></label>
+        <label>Paid from<select name="paid_via" class="field"><option value="other">Another account</option><option value="revolut">Revolut</option></select></label>
+        <label id="matchWrap" hidden>Text on the Revolut statement<input type="text" name="match_text" maxlength="60" placeholder="e.g. Proximus"></label>
+        <div class="row"><button class="btn primary" type="submit" id="recSubmit">Add</button><button class="btn" type="button" id="recCancel" hidden>Cancel</button></div>
+      </form>
+      <p class="muted" id="recHint" style="margin-top:10px">If the first payment date is in the past, the payments since then are added too.</p>
+    </div>
+    <div class="card">
+      <h2>Your recurring payments</h2>
+      <p class="sub" id="recTotals"></p>
+      <div id="recList"></div>
+    </div>
+  </section>
+
+  <!-- BUDGETS -->
+  <section id="tab-budgets" hidden>
+    <div class="card">
+      <h2>Monthly budgets</h2>
+      <p class="sub">Set a limit for any category. Leave it empty for no budget.</p>
+      <div id="budgetTable"></div>
+    </div>
+    <div class="card">
+      <h2>Add a category</h2>
+      <form class="inline" id="catForm" style="margin-top:10px">
+        <label>Emoji<input type="text" name="emoji" maxlength="8" placeholder="🐶"></label>
+        <label>Name<input type="text" name="name" maxlength="40" required placeholder="Pets"></label>
+        <label>Type<select name="kind" class="field"><option value="expense">Spending</option><option value="income">Income</option><option value="savings">Savings</option><option value="ignore">Ignore (transfers)</option></select></label>
+        <button class="btn primary" type="submit">Add category</button>
+      </form>
+      <p class="muted" style="margin-top:12px">New categories show up as buttons in Telegram straight away.</p>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" hidden>
+    <div class="card" id="setTelegram"></div>
+    <div class="card" id="setShortcut"></div>
+    <div class="card" id="setBank"></div>
+    <div class="card">
+      <h2>Your data</h2>
+      <p class="sub">Download everything as a spreadsheet file (opens in Excel, Numbers or Google Sheets).</p>
+      <a class="btn" href="/api/export.csv">⬇ Download CSV</a>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const state = { month: null, today: null, currency: 'EUR', categories: [], summary: null, filter: 'month', tab: 'overview', chart: null };
+
+  const fmt = (n) => new Intl.NumberFormat('en-IE', { style: 'currency', currency: state.currency }).format(n || 0);
+  const fmtShort = (n) => new Intl.NumberFormat('en-IE', { style: 'currency', currency: state.currency, maximumFractionDigits: 0 }).format(n || 0);
+  const monthName = (m, opts = { month: 'long', year: 'numeric' }) => new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: 'UTC' }).format(new Date(m + '-01T00:00:00Z'));
+  const dayName = (d) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
+  const shift = (m, k) => { const [y, mo] = m.split('-').map(Number); const d = new Date(Date.UTC(y, mo - 1 + k, 1)); return d.toISOString().slice(0, 7); };
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200); }
+
+  async function api(path, opts = {}) {
+    const r = await fetch('/api/' + path, { ...opts, headers: { 'content-type': 'application/json', ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    if (r.status === 401) { location.href = '/'; throw new Error('Signed out'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || ('Error ' + r.status));
+    return j;
+  }
+
+  // ---------- tabs & month ----------
+  function setTab(tab) {
+    state.tab = tab;
+    document.querySelectorAll('nav.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    document.querySelectorAll('section[id^="tab-"]').forEach((s) => (s.hidden = s.id !== 'tab-' + tab));
+    const want = '#' + tab;
+    if (!location.hash.startsWith(want)) history.replaceState(null, '', want);
+    $('.month').style.visibility = tab === 'settings' || tab === 'recurring' ? 'hidden' : 'visible';
+    if (tab === 'transactions') loadTransactions();
+    if (tab === 'settings') loadSettings();
+    if (tab === 'budgets') renderBudgets();
+    if (tab === 'recurring') loadRecurring();
+    if (tab === 'overview' && state.summary) renderChart();
+  }
+  document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('#prev').onclick = () => { state.month = shift(state.month, -1); refresh(); };
+  $('#next').onclick = () => { state.month = shift(state.month, 1); refresh(); };
+
+  async function refresh() {
+    const s = await api('summary' + (state.month ? '?month=' + state.month : ''));
+    state.summary = s; state.month = s.month; state.today = s.today; state.currency = s.currency;
+    state.categories = (await api('categories')).categories;
+    $('#monthLabel').textContent = monthName(s.month);
+    $('#next').disabled = s.month >= s.today;
+    renderOverview();
+    if (state.tab === 'transactions') loadTransactions();
+    if (state.tab === 'budgets') renderBudgets();
+  }
+
+  // ---------- overview ----------
+  function renderOverview() {
+    const s = state.summary, c = s.current;
+    const rate = c.income > 0 ? Math.round((c.saved / c.income) * 100) : null;
+    $('#tiles').innerHTML = [
+      ['Income', c.income, 'var(--income)', ''],
+      ['Spent', c.spent, 'var(--spent)', ''],
+      ['Saved', c.saved, 'var(--saved)', rate != null ? rate + '% of income' : ''],
+      ['Left over', c.left, null, c.income > 0 ? 'income − spent − saved' : 'no income logged yet'],
+    ].map(([l, v, col, note]) => `<div class="tile"><div class="label">${col ? `<i style="background:${col}"></i>` : ''}${l}</div><div class="value">${fmt(v)}</div><div class="note">${esc(note) || '&nbsp;'}</div></div>`).join('');
+
+    const u = s.uncategorised;
+    $('#uncBanner').innerHTML = u.count ? `<div class="banner"><div><b>${u.count} payment${u.count === 1 ? '' : 's'}</b> still need${u.count === 1 ? 's' : ''} a category${u.outTotal ? ` (${fmt(u.outTotal)} of spending not counted yet)` : ''}.</div><button class="btn small" id="goNeeds">Sort them</button></div>` : '';
+    if (u.count) $('#goNeeds').onclick = () => { state.filter = 'needs'; setTab('transactions'); };
+
+    const spend = s.categories.filter((x) => x.kind === 'expense' && (x.total > 0 || x.budget));
+    spend.sort((a, b) => b.total - a.total);
+    const max = Math.max(1, ...spend.map((x) => Math.max(x.total, x.budget || 0)));
+    $('#whereSub').textContent = 'Spending by category in ' + monthName(s.month, { month: 'long' });
+    $('#catBars').innerHTML = spend.length ? spend.map((x) => {
+      const over = x.budget && x.total > x.budget;
+      const budget = x.budget ? `<small class="${over ? 'over' : ''}">${over ? '⚠ ' + fmtShort(x.total - x.budget) + ' over' : 'of ' + fmtShort(x.budget)}</small>` : '';
+      const marker = x.budget ? `<span title="Budget" style="position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink2);left:calc(${(x.budget / max) * 100}% - 1px)"></span>` : '';
+      return `<div class="bar-row"><div class="name">${esc(x.emoji || '')} ${esc(x.name)}</div><div class="bar-track" style="overflow:visible"><div class="bar-fill" style="width:${(Math.max(x.total, 0) / max) * 100}%"></div>${marker}</div><div class="amt">${fmt(x.total)}${budget}</div></div>`;
+    }).join('') : '<div class="empty">No spending with a category yet this month.</div>';
+
+    $('#monthsTable').innerHTML = `<table><thead><tr><th>Month</th><th class="num">Income</th><th class="num">Spent</th><th class="num">Saved</th><th class="num">Left over</th></tr></thead><tbody>${
+      s.series.slice().reverse().map((r) => `<tr><td>${monthName(r.month, { month: 'short', year: 'numeric' })}</td><td class="num">${fmt(r.income)}</td><td class="num">${fmt(r.spent)}</td><td class="num">${fmt(r.saved)}</td><td class="num">${fmt(r.left)}</td></tr>`).join('')
+    }</tbody></table>`;
+    const rc = s.recurring;
+    $('#recCard').innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2>Recurring payments</h2><p class="sub">${rc.count ? `${fmt(rc.monthlyOut)} a month going out${rc.monthlyIn ? ` · ${fmt(rc.monthlyIn)} coming in` : ''}` : 'Add rent, subscriptions and salary so they count automatically.'}</p></div><button class="btn small" id="goRec">${rc.count ? 'Manage' : '＋ Add'}</button></div>
+      ${rc.upcoming.length ? `<table><thead><tr><th>Coming up</th><th>Date</th><th class="num">Amount</th></tr></thead><tbody>${rc.upcoming.map((u) => `<tr><td>${esc(u.emoji || '')} ${esc(u.name)}</td><td>${dayName(u.date)}</td><td class="num">${u.direction === 'in' ? '+' : ''}${fmt(u.amount)}</td></tr>`).join('')}</tbody></table>` : ''}`;
+    $('#goRec').onclick = () => setTab('recurring');
+    if (state.tab === 'overview') renderChart();
+  }
+
+  function renderChart() {
+    if (!window.Chart) { $('#monthsChart').parentElement.innerHTML = '<div class="empty">Chart couldn’t load — the numbers are below.</div>'; return; }
+    const s = state.summary;
+    const labels = s.series.map((r) => monthName(r.month, { month: 'short' }));
+    const ds = (label, key, color) => ({ label, data: s.series.map((r) => r[key]), backgroundColor: css(color), borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', borderColor: css('--surface'), borderWidth: { left: 1, right: 1 }, categoryPercentage: 0.72, barPercentage: 0.92, maxBarThickness: 18 });
+    const data = { labels, datasets: [ds('Income', 'income', '--income'), ds('Spent', 'spent', '--spent'), ds('Saved', 'saved', '--saved')] };
+    if (state.chart) { state.chart.data = data; state.chart.update(); return; }
+    Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+    Chart.defaults.color = css('--ink2');
+    state.chart = new Chart($('#monthsChart'), {
+      type: 'bar', data,
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: { backgroundColor: css('--surface'), titleColor: css('--ink'), bodyColor: css('--ink'), borderColor: css('--axis'), borderWidth: 1, padding: 10, boxPadding: 4, usePointStyle: true,
+            callbacks: { title: (items) => monthName(s.series[items[0].dataIndex].month), label: (c) => ` ${c.dataset.label}: ${fmt(c.parsed.y)}`, footer: (items) => 'Left over: ' + fmt(s.series[items[0].dataIndex].left) } },
+        },
+        scales: {
+          x: { grid: { display: false }, border: { color: css('--axis') }, ticks: { maxRotation: 0, autoSkip: true } },
+          y: { beginAtZero: true, grid: { color: css('--grid') }, border: { display: false }, ticks: { maxTicksLimit: 5, callback: (v) => fmtShort(v) } },
+        },
+      },
+    });
+  }
+
+  // ---------- transactions ----------
+  function catOptions(dir, selected) {
+    const order = dir === 'in' ? ['income', 'savings', 'expense', 'ignore'] : ['expense', 'savings', 'income', 'ignore'];
+    const names = { income: 'Income', expense: 'Spending', savings: 'Savings', ignore: 'Other' };
+    let html = `<option value="">${selected ? '— No category —' : 'Choose a category…'}</option>`;
+    for (const k of order) {
+      const list = state.categories.filter((c) => c.kind === k && (c.active || c.id === selected));
+      if (!list.length) continue;
+      html += `<optgroup label="${names[k]}">` + list.map((c) => `<option value="${c.id}" ${c.id === selected ? 'selected' : ''}>${esc((c.emoji ? c.emoji + ' ' : '') + c.name)}</option>`).join('') + '</optgroup>';
+    }
+    return html;
+  }
+
+  $('#fMonth').onclick = () => { state.filter = 'month'; loadTransactions(); };
+  $('#fNeeds').onclick = () => { state.filter = 'needs'; loadTransactions(); };
+  $('#toggleAdd').onclick = () => {
+    const f = $('#addForm'); f.hidden = !f.hidden;
+    if (!f.hidden) { f.date.value = new Date().toISOString().slice(0, 10); $('#addCat').innerHTML = catOptions('out'); f.amount.focus(); }
+  };
+  $('#addForm').direction.onchange = (e) => { $('#addCat').innerHTML = catOptions(e.target.value); };
+  $('#addForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await api('transactions', { method: 'POST', body: { date: f.date.value, merchant: f.merchant.value, amount: f.amount.value, direction: f.direction.value, category_id: f.category_id.value || null } });
+      f.merchant.value = ''; f.amount.value = '';
+      toast('Added'); refresh();
+    } catch (err) { toast(err.message); }
+  };
+
+  async function loadTransactions() {
+    $('#fMonth').setAttribute('aria-pressed', String(state.filter === 'month'));
+    $('#fNeeds').setAttribute('aria-pressed', String(state.filter === 'needs'));
+    $('#fMonth').textContent = state.month ? monthName(state.month, { month: 'long' }) : 'This month';
+    const n = state.summary?.uncategorised?.count || 0;
+    $('#fNeeds').textContent = 'Needs a category' + (n ? ` (${n})` : '');
+    const q = state.filter === 'needs' ? 'needs=1' : 'month=' + state.month;
+    const { transactions } = await api('transactions?' + q);
+    const src = { phone: 'Apple Pay', notification: 'Notification', bank: 'Revolut', manual: 'Manual', recurring: '↻ Recurring' };
+    const srcLabel = (t) => (t.source === 'phone' && t.card ? 'Apple Pay · ' + t.card : src[t.source] || t.source);
+    $('#txList').innerHTML = transactions.length ? transactions.map((t) => `
+      <div class="tx" data-id="${t.id}">
+        <div class="date">${dayName(t.local_date)}</div>
+        <div style="min-width:0"><div class="who">${esc(t.merchant || (t.direction === 'in' ? 'Money in' : 'Payment'))}</div>
+          <div class="meta">${dayName(t.local_date)} · <span class="pill">${esc(srcLabel(t))}</span>${t.bank_ref && t.source !== 'bank' ? ' <span class="pill" title="Confirmed by your Revolut statement">✓ bank</span>' : ''}${t.status === 'snoozed' ? ' <span class="pill">⏰ reminding</span>' : ''}${t.note ? ' · ' + esc(t.note) : ''}</div></div>
+        <div class="controls"><select aria-label="Category" class="${t.category_id ? '' : 'needs'}" data-dir="${t.direction}">${catOptions(t.direction, t.category_id)}</select></div>
+        <div class="amount ${t.direction === 'in' ? 'in' : ''}">${t.direction === 'in' ? '+' : '−'}${fmt(t.amount).replace('-', '')}</div>
+        <div class="row" style="justify-content:flex-end;gap:4px">
+          ${t.category_id ? '' : '<button class="icon-btn" data-act="ask" title="Ask me on Telegram" aria-label="Ask me on Telegram">✈</button>'}
+          <button class="icon-btn" data-act="del" title="Delete" aria-label="Delete">🗑</button>
+        </div>
+      </div>`).join('') : `<div class="empty">${state.filter === 'needs' ? '🎉 Everything has a category.' : 'Nothing logged for this month yet.'}</div>`;
+  }
+
+  $('#txList').addEventListener('change', async (e) => {
+    if (e.target.tagName !== 'SELECT') return;
+    const id = e.target.closest('.tx').dataset.id;
+    try {
+      await api('transactions/' + id, { method: 'PATCH', body: { category_id: e.target.value || null } });
+      e.target.classList.toggle('needs', !e.target.value);
+      toast('Saved');
+      await refresh();
+    } catch (err) { toast(err.message); }
+  });
+  $('#txList').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const id = b.closest('.tx').dataset.id;
+    try {
+      if (b.dataset.act === 'del') {
+        if (!confirm('Delete this payment? This can’t be undone.')) return;
+        await api('transactions/' + id, { method: 'DELETE' }); toast('Deleted'); refresh();
+      } else if (b.dataset.act === 'ask') {
+        const r = await api('transactions/' + id + '/ask', { method: 'POST', body: {} });
+        toast(r.ok ? 'Sent to Telegram' : (r.error || 'Telegram isn’t connected'));
+      }
+    } catch (err) { toast(err.message); }
+  });
+
+  // ---------- budgets ----------
+  function renderBudgets() {
+    const s = state.summary; if (!s) return;
+    const rows = s.categories.filter((c) => c.kind === 'expense' || c.kind === 'savings');
+    $('#budgetTable').innerHTML = `<table><thead><tr><th>Category</th><th class="num">Budget</th><th class="num">${esc(monthName(s.month, { month: 'short' }))}</th><th class="num">Left</th></tr></thead><tbody>${
+      rows.map((c) => {
+        const left = c.budget != null ? c.budget - c.total : null;
+        return `<tr data-id="${c.id}" style="${c.active ? '' : 'opacity:.5'}"><td>${esc(c.emoji || '')} ${esc(c.name)} ${c.kind === 'savings' ? '<span class="pill">goal</span>' : ''}</td>
+          <td class="num"><input class="budget-input" type="text" inputmode="decimal" value="${c.budget ?? ''}" placeholder="—" aria-label="Budget for ${esc(c.name)}"></td>
+          <td class="num">${fmt(c.total)}</td>
+          <td class="num ${left != null && left < 0 && c.kind === 'expense' ? 'over' : ''}">${left == null ? '' : fmt(left)}</td></tr>`;
+      }).join('')
+    }</tbody></table><p class="muted" style="margin-top:10px">For savings categories the budget works as a monthly goal.</p>`;
+  }
+  $('#budgetTable').addEventListener('change', async (e) => {
+    if (!e.target.classList.contains('budget-input')) return;
+    const id = e.target.closest('tr').dataset.id;
+    try { await api('categories/' + id, { method: 'PATCH', body: { budget: e.target.value.trim() } }); toast('Budget saved'); refresh(); } catch (err) { toast(err.message); }
+  });
+  $('#catForm').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target;
+    try { await api('categories', { method: 'POST', body: { name: f.name.value, emoji: f.emoji.value, kind: f.kind.value } }); f.reset(); toast('Category added'); refresh(); } catch (err) { toast(err.message); }
+  };
+
+  // ---------- recurring ----------
+  const FREQ = { weekly: 'every week', monthly: 'every month', quarterly: 'every 3 months', yearly: 'every year' };
+  const recForm = $('#recForm');
+  let editing = null;
+  function resetRecForm() {
+    editing = null; recForm.reset();
+    recForm.first_date.value = new Date().toISOString().slice(0, 10);
+    $('#recCat').innerHTML = catOptions('out');
+    $('#recFormTitle').textContent = 'Add a recurring payment'; $('#recSubmit').textContent = 'Add'; $('#recCancel').hidden = true;
+    $('#firstLabel').textContent = 'First payment'; $('#matchWrap').hidden = true; $('#recHint').hidden = false;
+  }
+  recForm.direction.onchange = (e) => { $('#recCat').innerHTML = catOptions(e.target.value); };
+  recForm.paid_via.onchange = (e) => { $('#matchWrap').hidden = e.target.value !== 'revolut'; };
+  $('#recCancel').onclick = resetRecForm;
+  recForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = recForm;
+    const body = { name: f.name.value, amount: f.amount.value, direction: f.direction.value, category_id: f.category_id.value || null, frequency: f.frequency.value,
+      first_date: f.first_date.value, end_date: f.end_date.value || null, paid_via: f.paid_via.value, match_text: f.match_text.value };
+    try {
+      const r = editing ? await api('recurring/' + editing, { method: 'PATCH', body }) : await api('recurring', { method: 'POST', body });
+      toast((editing ? 'Saved' : 'Added') + (r.added ? ` · ${r.added} payment${r.added === 1 ? '' : 's'} logged` : ''));
+      resetRecForm(); loadRecurring(); refresh();
+    } catch (err) { toast(err.message); }
+  };
+
+  async function loadRecurring() {
+    if (!editing && !recForm.first_date.value) resetRecForm();
+    const { recurring } = await api('recurring');
+    state.recurring = recurring;
+    const active = recurring.filter((r) => r.active);
+    const out = active.filter((r) => r.direction === 'out').reduce((a, r) => a + r.per_month, 0);
+    const inc = active.filter((r) => r.direction === 'in').reduce((a, r) => a + r.per_month, 0);
+    $('#recTotals').textContent = recurring.length ? `About ${fmt(out)} a month going out${inc ? ` and ${fmt(inc)} coming in` : ''}.` : '';
+    $('#recList').innerHTML = recurring.length ? recurring.map((r) => `
+      <div class="tx" data-id="${r.id}" style="${r.active ? '' : 'opacity:.55'}">
+        <div class="date">${r.active ? dayName(r.next_date) : 'Paused'}</div>
+        <div style="min-width:0"><div class="who">${esc(r.category_emoji || '')} ${esc(r.name)}</div>
+          <div class="meta">${FREQ[r.frequency]} · ${r.active ? 'next ' + dayName(r.next_date) : 'paused'}${r.end_date ? ' · until ' + dayName(r.end_date) : ''} · <span class="pill">${r.paid_via === 'revolut' ? 'Revolut' + (r.match_text ? ' · “' + esc(r.match_text) + '”' : '') : 'Other account'}</span></div></div>
+        <div class="meta">${esc(r.category_name || 'No category')}</div>
+        <div class="amount ${r.direction === 'in' ? 'in' : ''}">${r.direction === 'in' ? '+' : '−'}${fmt(r.amount)}</div>
+        <div class="row" style="justify-content:flex-end;gap:4px">
+          <button class="btn small" data-act="edit">Edit</button>
+          <button class="btn small" data-act="toggle">${r.active ? 'Pause' : 'Resume'}</button>
+          <button class="icon-btn" data-act="del" title="Delete" aria-label="Delete">🗑</button>
+        </div>
+      </div>`).join('') : '<div class="empty">Nothing yet. Add your rent, phone plan, streaming services or salary above.</div>';
+  }
+  $('#recList').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const id = Number(b.closest('.tx').dataset.id);
+    const r = state.recurring.find((x) => x.id === id);
+    try {
+      if (b.dataset.act === 'del') {
+        if (!confirm(`Stop “${r.name}”? Payments already logged stay in your history.`)) return;
+        await api('recurring/' + id, { method: 'DELETE' }); toast('Removed');
+      } else if (b.dataset.act === 'toggle') {
+        await api('recurring/' + id, { method: 'PATCH', body: { active: !r.active } }); toast(r.active ? 'Paused' : 'Resumed');
+      } else if (b.dataset.act === 'edit') {
+        editing = id; const f = recForm;
+        f.name.value = r.name; f.amount.value = r.amount; f.direction.value = r.direction;
+        $('#recCat').innerHTML = catOptions(r.direction, r.category_id);
+        f.frequency.value = r.frequency; f.first_date.value = r.next_date; f.end_date.value = r.end_date || '';
+        f.paid_via.value = r.paid_via; f.match_text.value = r.match_text || ''; $('#matchWrap').hidden = r.paid_via !== 'revolut';
+        $('#recFormTitle').textContent = 'Edit “' + r.name + '”'; $('#recSubmit').textContent = 'Save'; $('#recCancel').hidden = false;
+        $('#firstLabel').textContent = 'Next payment'; $('#recHint').hidden = true;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      loadRecurring(); refresh();
+    } catch (err) { toast(err.message); }
+  });
+
+  // ---------- settings ----------
+  async function loadSettings() {
+    const s = await api('settings');
+    const t = s.telegram;
+    $('#setTelegram').innerHTML = `<h2>1 · Telegram</h2><p class="sub">Where I ask you what each payment was.</p>
+      <p>${t.linked ? `<span class="status ok">Connected${t.username ? ' to @' + esc(t.username) : ''}</span>` : t.tokenSet ? '<span class="status warn">Bot ready, not linked to you yet</span>' : '<span class="status bad">No bot token yet</span>'}</p>
+      ${t.tokenSet ? `<div class="row"><button class="btn ${t.linked ? '' : 'primary'}" id="tgSetup">${t.linked ? 'Re-register the bot' : 'Connect Telegram'}</button><span id="tgLink"></span></div>` : '<p class="muted">Add the <code>TELEGRAM_BOT_TOKEN</code> secret first — see step 1 of the setup guide.</p>'}`;
+    if (t.tokenSet) $('#tgSetup').onclick = async () => {
+      try {
+        const r = await api('telegram/setup', { method: 'POST', body: {} });
+        if (!r.ok) return toast(r.error);
+        $('#tgLink').innerHTML = r.linked ? '<span class="muted">Done — the bot is listening.</span>' : `<a class="btn primary" href="${esc(r.link)}" target="_blank" rel="noopener">Open @${esc(r.username)} and press Start</a>`;
+        if (!r.linked) pollTelegram();
+      } catch (err) { toast(err.message); }
+    };
+
+    const i = s.ingest;
+    const cards = s.cards.seen;
+    const cardList = cards.length ? `<h3 style="font-size:14px;margin:16px 0 4px">Which cards are Revolut cards?</h3>
+      <p class="muted" style="margin:0 0 8px">Their payments also appear on your Revolut statement, so I match them up instead of asking twice. Other cards are only seen through Apple Pay.</p>
+      <div id="cardBoxes">${cards.map((c) => `<label class="row" style="gap:8px;margin:4px 0"><input type="checkbox" value="${esc(c.card)}" ${s.cards.revolut.includes(c.card.toLowerCase()) ? 'checked' : ''}> ${esc(c.card)} <span class="muted">· ${c.n} payment${c.n === 1 ? '' : 's'}</span></label>`).join('')}</div>` : '';
+    $('#setShortcut').innerHTML = `<h2>2 · iPhone (Apple Pay)</h2><p class="sub">Every Apple Pay payment, from any card in your Wallet, pings me straight away.</p>
+      <ol class="steps">
+        <li>Shortcuts app → <b>Automation</b> → <b>＋</b> → <b>Transaction</b> (called <b>Wallet</b> on newer iOS) → select <b>all your cards</b> → <b>Run Immediately</b>.</li>
+        <li>Add the action <b>Get Contents of URL</b> with this URL:<span class="code" id="ingUrl">${esc(i.url)}</span></li>
+        <li>Tap the arrow: Method <b>POST</b>, add a Header <code>Authorization</code> = <span class="code" id="ingTok">Bearer ••••••••••••</span></li>
+        <li>Request Body <b>JSON</b> with fields <code>amount</code> = Shortcut Input → <i>Amount</i>, <code>merchant</code> = Shortcut Input → <i>Merchant</i>, <code>card</code> = Shortcut Input → <i>Card</i>.</li>
+      </ol>
+      <div class="row"><button class="btn small" id="copyUrl">Copy URL</button><button class="btn small" id="showTok">Show key</button><button class="btn small" id="copyTok">Copy header value</button><button class="btn small" id="testIngest">Send a test payment</button><button class="btn small" id="rotTok">New key</button></div>
+      <p class="muted" style="margin-top:10px">Keep the key private: anyone with it could add payments (but can’t read anything).</p>${cardList}`;
+    if ($('#cardBoxes')) $('#cardBoxes').onchange = async () => {
+      const revolut = [...document.querySelectorAll('#cardBoxes input:checked')].map((x) => x.value);
+      try { await api('cards', { method: 'POST', body: { revolut } }); toast('Saved'); } catch (err) { toast(err.message); }
+    };
+    const header = () => 'Bearer ' + i.token;
+    $('#copyUrl').onclick = () => navigator.clipboard.writeText(i.url).then(() => toast('URL copied'));
+    $('#copyTok').onclick = () => navigator.clipboard.writeText(header()).then(() => toast('Header value copied'));
+    $('#showTok').onclick = () => { $('#ingTok').textContent = header(); };
+    $('#rotTok').onclick = async () => { if (!confirm('Make a new key? The old one stops working, so you’ll need to update the Shortcut.')) return; await api('ingest-token/rotate', { method: 'POST', body: {} }); loadSettings(); toast('New key made'); };
+    $('#testIngest').onclick = async () => {
+      const r = await fetch('/api/ingest', { method: 'POST', headers: { 'content-type': 'application/json', authorization: header() }, body: JSON.stringify({ amount: '€3.20', merchant: 'Test coffee' }) });
+      const j = await r.json(); toast(j.asked ? 'Test sent — check Telegram' : j.ok ? 'Logged, but Telegram isn’t connected' : (j.error || 'Failed')); refresh();
+    };
+
+    const b = s.bank;
+    const until = b.validUntil ? new Date(b.validUntil) : null;
+    const days = until ? Math.floor((until - Date.now()) / 864e5) : null;
+    const st = !b.configured ? '<span class="status bad">Enable Banking keys not added yet</span>'
+      : !b.connected ? '<span class="status warn">Not connected</span>'
+      : b.status === 'expired' || (days != null && days < 0) ? '<span class="status bad">Connection expired</span>'
+      : days != null && days <= 7 ? `<span class="status warn">Connected · renew within ${days} day${days === 1 ? '' : 's'}</span>`
+      : '<span class="status ok">Connected</span>';
+    const params = new URLSearchParams((location.hash.split('?')[1] || ''));
+    const flash = params.get('bank') === 'connected' ? '<p class="status ok">Revolut connected — importing this month now.</p>' : params.get('bank') === 'error' ? `<p class="over">Couldn’t connect: ${esc(params.get('msg') || 'unknown error')}</p>` : '';
+    $('#setBank').innerHTML = `<h2>3 · Revolut (open banking)</h2><p class="sub">Checks your Revolut statement every 6 hours to catch what Apple Pay can’t see: online payments, direct debits, transfers, salary.</p>
+      ${flash}<p>${st}</p>
+      ${b.connected ? `<p class="muted">${b.accounts.map((a) => esc(a.name + (a.iban ? ' · ' + a.iban.slice(-4).padStart(8, '•') : ''))).join('<br>')}<br>
+        ${until ? 'Access valid until ' + until.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + ' — I’ll remind you a week before.' : ''}<br>
+        ${b.lastSync ? 'Last checked ' + new Date(b.lastSync).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Not checked yet'}</p>` : ''}
+      ${b.lastError ? `<p class="over" style="font-size:13px">Last problem: ${esc(b.lastError)}</p>` : ''}
+      ${b.configured ? `<div class="row"><a class="btn ${b.connected && b.status !== 'expired' ? '' : 'primary'}" href="/bank/connect">${b.connected ? 'Reconnect Revolut' : 'Connect Revolut'}</a>${b.connected ? '<button class="btn" id="syncNow">Check now</button>' : ''}</div>
+        <p class="muted" style="margin-top:10px">Read-only: this can see transactions, it can never move money. Banks allow about 4 automatic checks a day.</p>` : '<p class="muted">Add the <code>EB_APP_ID</code> and <code>EB_PRIVATE_KEY</code> secrets — see step 3 of the setup guide.</p>'}`;
+    if ($('#syncNow')) $('#syncNow').onclick = async (e) => {
+      e.target.disabled = true; e.target.textContent = 'Checking…';
+      try { const r = await api('bank/sync', { method: 'POST', body: {} }); toast(r.error ? r.error : `${r.fresh || 0} new, ${r.matched || 0} matched to Apple Pay`); refresh(); loadSettings(); }
+      catch (err) { toast(err.message); e.target.disabled = false; e.target.textContent = 'Check now'; }
+    };
+  }
+
+  function pollTelegram(n = 0) {
+    if (n > 40 || state.tab !== 'settings') return;
+    setTimeout(async () => { const s = await api('settings'); if (s.telegram.linked) { toast('Telegram connected'); loadSettings(); } else pollTelegram(n + 1); }, 3000);
+  }
+
+  // ---------- start ----------
+  const initial = (location.hash.slice(1).split('?')[0]) || 'overview';
+  refresh().then(() => setTab(['overview', 'transactions', 'recurring', 'budgets', 'settings'].includes(initial) ? initial : 'overview')).catch((e) => toast(e.message));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh().catch(() => {}); });
+})();
+</script>
+</body>
+</html>

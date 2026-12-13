@@ -1,0 +1,54 @@
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: Point at your database
+        env:
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: |
+          if [ -z "$D1_DATABASE_ID" ]; then echo "::error::Add the D1_DATABASE_ID secret (see README step 2)"; exit 1; fi
+          sed -i "s/__D1_DATABASE_ID__/$D1_DATABASE_ID/" wrangler.toml
+
+      - name: Update database tables
+        run: npx wrangler d1 migrations apply DB --remote
+
+      - name: Deploy worker
+        run: npx wrangler deploy
+
+      - name: Upload secrets
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          EB_APP_ID: ${{ secrets.EB_APP_ID }}
+          EB_PRIVATE_KEY: ${{ secrets.EB_PRIVATE_KEY }}
+        run: |
+          node -e '
+            const keys = ["DASHBOARD_PASSWORD", "TELEGRAM_BOT_TOKEN", "EB_APP_ID", "EB_PRIVATE_KEY"];
+            const out = {};
+            for (const k of keys) if (process.env[k]) out[k] = process.env[k];
+            require("fs").writeFileSync("secrets.json", JSON.stringify(out));
+            console.log("Uploading:", Object.keys(out).join(", ") || "(none)");
+          '
+          npx wrangler secret bulk secrets.json
+          rm -f secrets.json
