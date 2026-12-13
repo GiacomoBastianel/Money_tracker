@@ -1,5 +1,7 @@
 # Money tracker
 
+Link to open the dashboard [here](https://money-tracker.giacomo-bastianel.workers.dev/)
+
 Your own expenses app:
 
 - **Every Apple Pay payment**, from any card in your Wallet (Revolut, KBC, credit card…) → a Telegram message within seconds: *"💸 €12.50 at Delhaize — what was this?"* with a button per category and **⏰ Remind me tomorrow** (asks again the next evening at 19:00).
