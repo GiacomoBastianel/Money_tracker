@@ -160,7 +160,7 @@ async function ingest(request, env, url) {
 
   // Both the Wallet and the notification automation may fire for one payment.
   const dup = await env.DB.prepare(
-    `SELECT id FROM transactions WHERE source IN ('phone', 'notification') AND direction = ? AND ABS(amount - ?) < 0.005 AND occurred_at >= ? LIMIT 1`
+    `SELECT id FROM transactions WHERE source IN ('phone', 'notification') AND direction = ? AND ABS(COALESCE(original_amount, amount) - ?) < 0.005 AND occurred_at >= ? LIMIT 1`
   )
     .bind(direction, parsed.amount, new Date(Date.now() - 10 * 60e3).toISOString())
     .first();
@@ -240,8 +240,10 @@ async function api(request, env, url, ctx) {
       if ('merchant' in body) fields.merchant = String(body.merchant || '').slice(0, 120) || null;
       if ('amount' in body) {
         const p = parseAmount(body.amount, tx.currency);
-        if (!p) return json({ error: 'Bad amount' }, 400);
+        if (!p) return json({ error: 'Enter an amount' }, 400);
         fields.amount = p.amount;
+        // Remember what was actually paid, so the bank sync still matches it.
+        if (p.amount !== tx.amount && tx.original_amount == null && !tx.bank_ref) fields.original_amount = tx.amount;
       }
       if ('direction' in body) fields.direction = body.direction === 'in' ? 'in' : 'out';
       if ('date' in body && /^\d{4}-\d{2}-\d{2}$/.test(body.date)) Object.assign(fields, { local_date: body.date, occurred_at: `${body.date}T12:00:00.000Z` });

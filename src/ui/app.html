@@ -408,11 +408,11 @@
       <div class="tx" data-id="${t.id}">
         <div class="date">${dayName(t.local_date)}</div>
         <div style="min-width:0"><div class="who">${esc(t.merchant || (t.direction === 'in' ? 'Money in' : 'Payment'))}</div>
-          <div class="meta">${dayName(t.local_date)} · <span class="pill">${esc(srcLabel(t))}</span>${t.bank_ref && t.source !== 'bank' ? ' <span class="pill" title="Confirmed by your Revolut statement">✓ bank</span>' : ''}${t.status === 'snoozed' ? ' <span class="pill">⏰ reminding</span>' : ''}</div>${t.note ? `<div class="meta" style="font-style:italic">📝 ${esc(t.note)}</div>` : ''}</div>
+          <div class="meta">${dayName(t.local_date)} · <span class="pill">${esc(srcLabel(t))}</span>${t.bank_ref && t.source !== 'bank' ? ' <span class="pill" title="Confirmed by your Revolut statement">✓ bank</span>' : ''}${t.status === 'snoozed' ? ' <span class="pill">⏰ reminding</span>' : ''}${t.original_amount != null && Math.abs(t.original_amount - t.amount) > 0.004 ? ` <span class="pill" title="Amount you actually paid">paid ${fmt(t.original_amount)}</span>` : ''}</div>${t.note ? `<div class="meta" style="font-style:italic">📝 ${esc(t.note)}</div>` : ''}</div>
         <div class="controls"><select aria-label="Category" class="${t.category_id ? '' : 'needs'}" data-dir="${t.direction}">${catOptions(t.direction, t.category_id)}</select></div>
         <div class="amount ${t.direction === 'in' ? 'in' : ''}">${t.direction === 'in' ? '+' : '−'}${fmt(t.amount).replace('-', '')}</div>
         <div class="row" style="justify-content:flex-end;gap:4px">
-          <button class="icon-btn" data-act="edit" title="Edit name and note" aria-label="Edit name and note">✏️</button>
+          <button class="icon-btn" data-act="edit" title="Edit" aria-label="Edit amount, date, name and note">✏️</button>
           ${t.category_id ? '' : '<button class="icon-btn" data-act="ask" title="Ask me on Telegram" aria-label="Ask me on Telegram">✈</button>'}
           <button class="icon-btn" data-act="del" title="Delete" aria-label="Delete">🗑</button>
         </div>
@@ -423,7 +423,7 @@
     e.preventDefault();
     const f = e.target; const id = f.closest('.tx').dataset.id;
     try {
-      await api('transactions/' + id, { method: 'PATCH', body: { merchant: f.merchant.value.trim(), note: f.note.value.trim() } });
+      await api('transactions/' + id, { method: 'PATCH', body: { amount: f.amount.value.trim(), date: f.date.value, merchant: f.merchant.value.trim(), note: f.note.value.trim() } });
       toast('Saved'); loadTransactions();
     } catch (err) { toast(err.message); }
   });
@@ -448,11 +448,13 @@
         if (open) { open.remove(); return; }
         const t = state.txById[id];
         row.insertAdjacentHTML('beforeend', `<form class="tx-edit inline" style="grid-column:1 / -1;margin:6px 0 2px">
+          <label>Amount<input type="text" name="amount" inputmode="decimal" required value="${Number(t.amount).toFixed(2)}"></label>
+          <label>Date<input type="date" name="date" required value="${esc(t.local_date)}"></label>
           <label>Name<input type="text" name="merchant" maxlength="120" value="${esc(t.merchant || '')}" placeholder="e.g. Delhaize"></label>
           <label style="grid-column:span 2">Note<input type="text" name="note" maxlength="500" value="${esc(t.note || '')}" placeholder="e.g. birthday present for Anna"></label>
           <div class="row"><button class="btn primary small" type="submit">Save</button><button class="btn small" type="button" data-cancel>Cancel</button></div>
         </form>`);
-        row.querySelector('.tx-edit input[name=merchant]').focus();
+        row.querySelector('.tx-edit input[name=amount]').focus();
         return;
       }
       if (b.dataset.act === 'del') {

@@ -103,7 +103,7 @@ export async function getTransaction(env, id) {
 }
 
 export async function updateTransaction(env, id, fields) {
-  const allowed = ['category_id', 'status', 'remind_at', 'tg_message_id', 'asked_count', 'note', 'merchant', 'amount', 'direction', 'local_date', 'occurred_at', 'bank_ref', 'categorised_at', 'card', 'recurring_id'];
+  const allowed = ['category_id', 'status', 'remind_at', 'tg_message_id', 'asked_count', 'note', 'merchant', 'amount', 'direction', 'local_date', 'occurred_at', 'bank_ref', 'categorised_at', 'card', 'recurring_id', 'original_amount'];
   const keys = Object.keys(fields).filter((k) => allowed.includes(k));
   if (!keys.length) return;
   await env.DB.prepare(`UPDATE transactions SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`)
@@ -164,7 +164,7 @@ export async function findUnmatched(env, { amount, direction, local_date }) {
   const cards = JSON.stringify(await getBankCards(env));
   return env.DB.prepare(
     `SELECT t.* FROM transactions t LEFT JOIN recurring r ON r.id = t.recurring_id
-      WHERE t.bank_ref IS NULL AND t.direction = ? AND ABS(t.amount - ?) < 0.005
+      WHERE t.bank_ref IS NULL AND t.direction = ? AND ABS(COALESCE(t.original_amount, t.amount) - ?) < 0.005
         AND (
           (t.source IN ('phone', 'notification')
             AND (t.card IS NULL OR LOWER(t.card) IN (SELECT value FROM json_each(?)))
